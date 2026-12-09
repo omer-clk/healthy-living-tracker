@@ -1,10 +1,35 @@
 import sqlite3
 import os
+import hashlib
 from datetime import date
 from datetime import datetime
 
 def ekrani_temizle():
     os.system('cls' if os.name == 'nt' else 'clear')
+
+
+def sifre_hashle(sifre):
+    return hashlib.sha256(sifre.encode("utf-8")).hexdigest()
+
+def sayi_al(mesaj, minimum=0.0):
+    while True:
+        try:
+            deger = float(input(mesaj))
+            if deger <= minimum:
+                print(" Lütfen sıfırdan büyük bir değer giriniz.")
+                continue
+            return deger
+        except ValueError:
+            print(" Hatalı giriş! Lütfen sayısal bir değer giriniz (Örn: 1.5).")
+
+def tarih_al(mesaj):
+    while True:
+        girilen = input(mesaj).strip()
+        try:
+            datetime.strptime(girilen, "%Y-%m-%d")
+            return girilen
+        except ValueError:
+            print(" Hatalı tarih biçimi! Lütfen YYYY-AA-GG formatında giriniz (Örn: 2026-05-20).")
 
 def veritabani_hazirla():
     conn = sqlite3.connect("veriler.db")
@@ -37,7 +62,7 @@ def veritabani_hazirla():
         )
     """)
     
-    cursor.execute("INSERT OR IGNORE INTO kullanicilar (kullaniciAdi, sifre) VALUES ('admin', '12345')")
+    cursor.execute("INSERT OR IGNORE INTO kullanicilar (kullaniciAdi, sifre) VALUES ('admin', ?)", (sifre_hashle("12345"),))
     conn.commit()
     conn.close()
 
@@ -91,7 +116,7 @@ def kayit_ol():
     cursor = conn.cursor()
     
     try:
-        cursor.execute("INSERT INTO kullanicilar (kullaniciAdi, sifre) VALUES (?, ?)", (kullaniciAdi, sifre))
+        cursor.execute("INSERT INTO kullanicilar (kullaniciAdi, sifre) VALUES (?, ?)", (kullaniciAdi, sifre_hashle(sifre)))
         conn.commit()
         print(f"\n✅ Hoşgeldin {kullaniciAdi}! Kayıt Başarılı.")
     except sqlite3.IntegrityError:
@@ -149,7 +174,7 @@ def kullanici_paneli(aktifKullanici):
         secim2 = input("1-Günlük Su Takibi\n2-VKİ Hesapla\n3-Kalori/Yemek Takibi\n4-Alışkanlık Takibi (Spor vb.)\n5-Sayaçlar: Sigara & Alkol Bırakma / Regl Döngüsü\n6-Geri Bildirim Gönder\n7-Çıkış\nSeçiminiz: ")
 
         if secim2 == '1':
-            su_miktar = float(input("\nBugün içtiğiniz su miktarını litre cinsinden giriniz (Örnek: 1.5): "))
+            su_miktar = sayi_al("\nBugün içtiğiniz su miktarını litre cinsinden giriniz (Örnek: 1.5): ")
             
             conn = sqlite3.connect("veriler.db")
             cursor = conn.cursor()
@@ -174,8 +199,8 @@ def kullanici_paneli(aktifKullanici):
             input("\nMenüye dönmek için Enter'a basın...")
 
         elif secim2 == '2':
-            boy = float(input("\nBoyunuzu (metre) giriniz (Örn: 1.75): "))
-            kilo = float(input("Kilonuzu (kilogram) giriniz (Örn: 70): "))
+            boy = sayi_al("\nBoyunuzu (metre) giriniz (Örn: 1.75): ")
+            kilo = sayi_al("Kilonuzu (kilogram) giriniz (Örn: 70): ")
             vkiDeger = kilo / (boy * boy)
             
             conn = sqlite3.connect("veriler.db")
@@ -187,9 +212,9 @@ def kullanici_paneli(aktifKullanici):
             print(f"\n VKİ Değeriniz: {vkiDeger:.2f}")
             if vkiDeger < 18.5:
                 print("Durum: Zayıf kategorisindesiniz.")
-            elif 18.5 <= vkiDeger <= 25.0:
+            elif vkiDeger < 25.0:
                 print("Durum: Normal kategorisindesiniz.")
-            elif vkiDeger > 25.0:
+            else:
                 print("Durum: Kilolu kategorisindesiniz.")
                 
             input("\nMenüye dönmek için Enter'a basın...")
@@ -201,7 +226,7 @@ def kullanici_paneli(aktifKullanici):
             yemek_secim = input("\nTükettiğiniz besin numarasını giriniz: ")
             
             if yemek_secim in yemekler:
-                porsiyon = float(input("Kaç porsiyon tükettiniz? (Yarım için 0.5, Çift için 2): "))
+                porsiyon = sayi_al("Kaç porsiyon tükettiniz? (Yarım için 0.5, Çift için 2): ")
                 alinan_kalori = yemekler[yemek_secim]["kalori"] * porsiyon
                 
                 conn = sqlite3.connect("veriler.db")
@@ -229,6 +254,11 @@ def kullanici_paneli(aktifKullanici):
                 conn.close()
                 print(" Harika! Bu bilgi günlüğüne kaydedildi.")
             else:
+                conn = sqlite3.connect("veriler.db")
+                cursor = conn.cursor()
+                cursor.execute("UPDATE gunluk_takip SET spor_yapti = 'Hayır' WHERE kullaniciAdi = ? AND tarih = ?", (aktifKullanici, bugun))
+                conn.commit()
+                conn.close()
                 print("Sorun değil, yarın telafi edersin!")
                 
             input("\nMenüye dönmek için Enter'a basın...")
@@ -250,7 +280,7 @@ def kullanici_paneli(aktifKullanici):
 
                 if alt_secim == '1':
                     if sigara_tarihi == 'Yok':
-                        yeni_tarih = input("\nHarika bir karar! Sigarayı bıraktığınız tarihi girin (Örn: 2026-05-20): ")
+                        yeni_tarih = tarih_al("\nHarika bir karar! Sigarayı bıraktığınız tarihi girin (Örn: 2026-05-20): ")
                         cursor.execute("UPDATE kullanicilar SET sigara_birakma = ? WHERE kullaniciAdi = ?", (yeni_tarih, aktifKullanici))
                         conn.commit()
                         print("Tarih kaydedildi! Başarı durumunuzu görmek için menüye tekrar girin.")
@@ -291,7 +321,7 @@ def kullanici_paneli(aktifKullanici):
 
                 elif alt_secim == '2':
                     if alkol_tarihi == 'Yok':
-                        yeni_tarih = input("\nSağlıklı yaşam için dev adım! Alkolü bıraktığınız tarihi girin (Örn: 2026-05-20): ")
+                        yeni_tarih = tarih_al("\nSağlıklı yaşam için dev adım! Alkolü bıraktığınız tarihi girin (Örn: 2026-05-20): ")
                         cursor.execute("UPDATE kullanicilar SET alkol_birakma = ? WHERE kullaniciAdi = ?", (yeni_tarih, aktifKullanici))
                         conn.commit()
                         print("Tarih kaydedildi!")
@@ -319,7 +349,7 @@ def kullanici_paneli(aktifKullanici):
 
                 elif alt_secim == '3':
                     if adet_tarihi == 'Yok':
-                        y_tarih = input("\nSon regl döngünüzün başlangıç tarihini girin (Örn: 2026-05-10): ")
+                        y_tarih = tarih_al("\nSon regl döngünüzün başlangıç tarihini girin (Örn: 2026-05-10): ")
                         cursor.execute("UPDATE kullanicilar SET son_adet = ? WHERE kullaniciAdi = ?", (y_tarih, aktifKullanici))
                         conn.commit()
                         print("Tarih başarıyla kaydedildi!")
@@ -374,7 +404,7 @@ def giris_yap():
     conn = sqlite3.connect("veriler.db")
     cursor = conn.cursor()
     
-    cursor.execute("SELECT * FROM kullanicilar WHERE kullaniciAdi = ? AND sifre = ?", (nick, parola))
+    cursor.execute("SELECT * FROM kullanicilar WHERE kullaniciAdi = ? AND sifre = ?", (nick, sifre_hashle(parola)))
     kullanici = cursor.fetchone()
     conn.close()
     
@@ -406,4 +436,4 @@ while True:
         break
     else:
         print("\n Hatalı Seçim Yaptınız!")
-        input("Devam etmek için Enter'a basın...")
+        input("Devam etmek için Enter'a basın...")
