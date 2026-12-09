@@ -2,6 +2,8 @@
 
 A terminal-based personal health tracking system written in Python with SQLite.
 
+![Healthy Life & Habit Tracker screenshot](docs/screenshot.png)
+
 ## About The Project
 
 This is a console application designed to help users track daily health habits, nutrition, and personal recovery goals. All user data is securely stored in a local SQLite database (`veriler.db`).
@@ -31,3 +33,17 @@ This is a console application designed to help users track daily health habits, 
 * **Python 3**
 * **SQLite3** (Built-in database)
 * **Modules:** `sqlite3`, `os`, `datetime`
+
+## Getting Started
+
+### Requirements
+
+- Python 3 (no external packages needed)
+
+### Run
+
+```bash
+python saglikli_yasam_takip_sistemi.py
+```
+
+On first run, `veriler.db` is created automatically.
